@@ -2,9 +2,13 @@
 # tasks file for sa-lamp-metrics
 
 # The phars need a php interpreter to run; the legacy role assumed one existed.
+# php-xml is required too: phpcs/phpcbf refuse to run without the xmlwriter
+# and SimpleXML extensions, which Debian ships in the php-xml package.
 - name: Code metrics | Install php-cli prerequisite (distro-tracked)
   ansible.builtin.apt:
-    pkg: php-cli
+    pkg:
+      - php-cli
+      - php-xml
     state: present
     update_cache: true
     cache_valid_time: 86400

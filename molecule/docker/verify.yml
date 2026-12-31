@@ -64,12 +64,13 @@
         success_msg: "phpcs and phpcbf report pinned 4.0.4"
 
     # --- GOLD: phpcs actually lints a fixture with a deliberate PSR12 violation ---
-    - name: Verify | Write phpcs gold fixture (missing strict_types → PSR12 error)
+    - name: Verify | Write phpcs gold fixture (class outside a namespace → PSR12 error)
       ansible.builtin.copy:
         dest: /tmp/SaLampMetricsGold.php
         mode: "0644"
         content: |
           <?php
+
           final class GoldFixture
           {
               public function doThing($value)
@@ -84,12 +85,14 @@
       register: phpcs_gold
       failed_when: false
 
-    - name: Verify | Assert phpcs detected the violation (rc=1)
+    - name: Verify | Assert phpcs detected the violation (rc=2)
+      # phpcs 4.x exit bits: 1 = fixable-only violations, 2 = unfixable
+      # violations present. The fixture's namespace violation is unfixable.
       ansible.builtin.assert:
         that:
-          - phpcs_gold.rc == 1
-        fail_msg: "phpcs rc={{ phpcs_gold.rc }} — expected 1 (violation found): {{ phpcs_gold.stdout }} {{ phpcs_gold.stderr }}"
-        success_msg: "phpcs round-trip ok: violation detected (rc=1)"
+          - phpcs_gold.rc == 2
+        fail_msg: "phpcs rc={{ phpcs_gold.rc }} — expected 2 (violation found): {{ phpcs_gold.stdout }} {{ phpcs_gold.stderr }}"
+        success_msg: "phpcs round-trip ok: violation detected (rc=2)"
 
     - name: Verify | phpmd phar present and executable
       ansible.builtin.stat:
