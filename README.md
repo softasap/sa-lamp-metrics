@@ -77,3 +77,9 @@ Author
 ------
 
 Vyacheslav Voronenko (http://www.voronenko.info/)
+
+## Migration notes
+
+### From 1.2.0
+
+- `option_phpdox` — removed. phpdox upstream is unmaintained and its download path is dead; there is nothing to replace.
