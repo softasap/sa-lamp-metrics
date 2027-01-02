@@ -1,13 +1,31 @@
 ---
 # tasks file for sa-lamp-metrics
-  - include_tasks: phpcs.yml
-    when: option_phpcs
 
-  - include_tasks: phpmd.yml
-    when: option_phpmd
+# The phars need a php interpreter to run; the legacy role assumed one existed.
+# php-xml is required too: phpcs/phpcbf refuse to run without the xmlwriter
+# and SimpleXML extensions, which Debian ships in the php-xml package.
+- name: Code metrics | Install php-cli prerequisite (distro-tracked)
+  ansible.builtin.apt:
+    pkg:
+      - php-cli
+      - php-xml
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+  become: true
+  tags: always
 
-  - include_tasks: phploc.yml
-    when: option_phploc
+- name: Code metrics | Install phpcs / phpcbf
+  ansible.builtin.include_tasks: phpcs.yml
+  when: option_phpcs | bool
+  tags: phpcs
 
-  - include_tasks: phpdox.yml
-    when: option_phpdox
+- name: Code metrics | Install phpmd
+  ansible.builtin.include_tasks: phpmd.yml
+  when: option_phpmd | bool
+  tags: phpmd
+
+- name: Code metrics | Install phploc (discontinued, off by default)
+  ansible.builtin.include_tasks: phploc.yml
+  when: option_phploc | bool
+  tags: phploc

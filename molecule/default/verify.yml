@@ -1,0 +1,183 @@
+---
+# Verify sa-lamp-metrics: the pinned phar tools are installed and each tool is
+# actually EXECUTED against a real PHP fixture (GOLD round-trip) — a version
+# report alone does not count. phpcs lints a deliberately violating fixture
+# (rc=1), phpmd analyzes a deliberately messy fixture (rc=2). phploc is
+# DISCONTINUED and off by default, so it is asserted only when present.
+- name: Verify sa-lamp-metrics installation
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Verify | Collect installed package facts
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Verify | Assert php-cli prerequisite is installed
+      ansible.builtin.assert:
+        that:
+          - "'php-cli' in ansible_facts.packages"
+        fail_msg: "php-cli is not installed"
+        success_msg: "php-cli is installed"
+
+    - name: Verify | php-cli runs
+      ansible.builtin.command: /usr/bin/php --version
+      changed_when: false
+      register: php_version
+
+    - name: Verify | Report php-cli version
+      ansible.builtin.debug:
+        msg: "php-cli: {{ php_version.stdout_lines | first }}"
+
+    - name: Verify | phpcs / phpcbf phars are present and executable
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/local/bin/phpcs
+        - /usr/local/bin/phpcbf
+      register: code_sniffer_stat
+
+    - name: Verify | Assert phpcs / phpcbf phars installed
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.executable
+        fail_msg: "{{ item.item }} is missing or not executable"
+        success_msg: "{{ item.item }} is installed"
+      loop: "{{ code_sniffer_stat.results }}"
+
+    - name: Verify | phpcs --version
+      ansible.builtin.command: /usr/local/bin/phpcs --version
+      changed_when: false
+      register: phpcs_version
+
+    - name: Verify | phpcbf --version
+      ansible.builtin.command: /usr/local/bin/phpcbf --version
+      changed_when: false
+      register: phpcbf_version
+
+    - name: Verify | Assert phpcs/phpcbf report the pinned 4.0.4 release
+      ansible.builtin.assert:
+        that:
+          - "'4.0.4' in phpcs_version.stdout"
+          - "'4.0.4' in phpcbf_version.stdout"
+        fail_msg: "phpcs='{{ phpcs_version.stdout }}' phpcbf='{{ phpcbf_version.stdout }}' — expected pinned 4.0.4"
+        success_msg: "phpcs and phpcbf report pinned 4.0.4"
+
+    # --- GOLD: phpcs actually lints a fixture with a deliberate PSR12 violation ---
+    - name: Verify | Write phpcs gold fixture (class outside a namespace → PSR12 error)
+      ansible.builtin.copy:
+        dest: /tmp/SaLampMetricsGold.php
+        mode: "0644"
+        content: |
+          <?php
+
+          final class GoldFixture
+          {
+              public function doThing($value)
+              {
+                  return $value;
+              }
+          }
+
+    - name: Verify | GOLD phpcs lint the fixture
+      ansible.builtin.command: /usr/local/bin/phpcs --standard=PSR12 /tmp/SaLampMetricsGold.php
+      changed_when: false
+      register: phpcs_gold
+      failed_when: false
+
+    - name: Verify | Assert phpcs detected the violation (rc=2)
+      # phpcs 4.x exit bits: 1 = fixable-only violations, 2 = unfixable
+      # violations present. The fixture's namespace violation is unfixable.
+      ansible.builtin.assert:
+        that:
+          - phpcs_gold.rc == 2
+        fail_msg: "phpcs rc={{ phpcs_gold.rc }} — expected 2 (violation found): {{ phpcs_gold.stdout }} {{ phpcs_gold.stderr }}"
+        success_msg: "phpcs round-trip ok: violation detected (rc=2)"
+
+    - name: Verify | phpmd phar present and executable
+      ansible.builtin.stat:
+        path: /usr/local/bin/phpmd
+      register: phpmd_stat
+
+    - name: Verify | Assert phpmd phar installed
+      ansible.builtin.assert:
+        that:
+          - phpmd_stat.stat.exists
+          - phpmd_stat.stat.executable
+        fail_msg: "/usr/local/bin/phpmd is missing or not executable"
+        success_msg: "/usr/local/bin/phpmd is installed"
+
+    - name: Verify | phpmd --version
+      ansible.builtin.command: /usr/local/bin/phpmd --version
+      changed_when: false
+      register: phpmd_version
+
+    - name: Verify | Assert phpmd reports the pinned 3.0.0 release
+      ansible.builtin.assert:
+        that:
+          - "'3.0.0' in phpmd_version.stdout"
+        fail_msg: "phpmd reports '{{ phpmd_version.stdout }}' — expected pinned 3.0.0"
+        success_msg: "phpmd reports pinned 3.0.0"
+
+    # --- GOLD: phpmd actually analyzes a fixture with a deliberate unused-variable mess ---
+    - name: Verify | Write phpmd gold fixture (unused local variable)
+      ansible.builtin.copy:
+        dest: /tmp/SaLampMetricsMess.php
+        mode: "0644"
+        content: |
+          <?php
+          final class MessFixture
+          {
+              public function doThing()
+              {
+                  $unused = 'x';
+                  return 1;
+              }
+          }
+
+    - name: Verify | GOLD phpmd analyze the fixture
+      ansible.builtin.command: /usr/local/bin/phpmd analyze --ruleset unusedcode /tmp/SaLampMetricsMess.php
+      changed_when: false
+      register: phpmd_gold
+      failed_when: false
+
+    - name: Verify | Assert phpmd detected the violation (rc=2)
+      ansible.builtin.assert:
+        that:
+          - phpmd_gold.rc == 2
+        fail_msg: "phpmd rc={{ phpmd_gold.rc }} — expected 2 (violation found): {{ phpmd_gold.stdout }} {{ phpmd_gold.stderr }}"
+        success_msg: "phpmd round-trip ok: violation detected (rc=2)"
+
+    # --- phploc (DISCONTINUED, off by default) ---
+    - name: Verify | Check whether phploc is installed (off by default)
+      ansible.builtin.stat:
+        path: /usr/local/bin/phploc
+      register: phploc_stat
+
+    - name: Verify | phploc --version (only when enabled)
+      ansible.builtin.command: /usr/local/bin/phploc --version
+      changed_when: false
+      register: phploc_version
+      when: phploc_stat.stat.exists
+
+    - name: Verify | Assert phploc reports the frozen final release
+      ansible.builtin.assert:
+        that:
+          - "'7.0.2' in phploc_version.stdout"
+        fail_msg: "phploc reports '{{ phploc_version.stdout }}' — expected frozen 7.0.2"
+        success_msg: "phploc reports frozen 7.0.2"
+      when: phploc_stat.stat.exists
+
+    - name: Verify | Note phploc absent (discontinued, option_phploc=false)
+      ansible.builtin.debug:
+        msg: "phploc not installed (option_phploc defaults to false; upstream discontinued)"
+      when: not phploc_stat.stat.exists
+
+    - name: Verify | Clean up gold fixtures
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/SaLampMetricsGold.php
+        - /tmp/SaLampMetricsMess.php
