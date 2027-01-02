@@ -1,7 +1,7 @@
 sa-lamp-metrics
 ===============
 
-[![CI](https://github.com/softasap/sa-lamp-metrics/workflows/CI/badge.svg)](https://github.com/softasap/sa-lamp-metrics/actions)
+[![Build Status](https://github.com/softasap/sa-lamp-metrics/workflows/CI/badge.svg?event=push)](https://github.com/softasap/sa-lamp-metrics/actions?query=workflow%3ACI)
 
 Installs PHP code-metrics / code-quality tools as standalone PHARs, plus the
 `php-cli` interpreter they need to run (distro-tracked).
