@@ -3,9 +3,13 @@
 
 option_phpmd: true
 option_phpcs: true
-option_phploc: true
-option_phpdox: true
+# phploc is DISCONTINUED upstream (archived Dec 2020, phar frozen at 7.0.2) —
+# kept installable for legacy users but OFF by default. See README.md.
+option_phploc: false
 
-phpcs_version: "3.5.3"
-phpcbf_version: "3.5.3"
-phpmd_version: "2.7.0"
+# Pinned phar releases — bumped during the 2026-12 boilerplate port:
+#   phpcs/phpcbf 3.5.3 -> 4.0.4 (upstream also moved squizlabs -> PHPCSStandards org)
+#   phpmd 2.7.0 -> 3.0.0 (major bump, requires PHP >= 8.1 — distro php-cli satisfies)
+phpcs_version: "4.0.4"
+phpcbf_version: "4.0.4"
+phpmd_version: "3.0.0"
